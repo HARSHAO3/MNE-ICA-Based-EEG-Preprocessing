@@ -1,0 +1,57 @@
+import mne
+import matplotlib.pyplot as plt
+
+# LOADING eeg data
+print("Loading EEG data...")
+raw = mne.io.read_raw_edf('chb01_05.edf', preload=True)
+print(raw.info)
+raw.plot(duration=10, n_channels=10)
+plt.show()
+
+print("Applying bandpass filter (0.5 - 40 Hz)...")
+raw.filter(l_freq=0.5, h_freq=40.0, fir_design='firwin')
+raw.plot(duration=10, n_channels=10)
+plt.show()
+
+# TCA
+print("Running ICA...")
+ica = mne.preprocessing.ICA(n_components=21, random_state=42)
+ica.fit(raw)  # Must fit ICA before plotting/applying
+
+# ICA sources 
+ica.plot_sources(raw)  
+plt.show()
+ica.exclude = [0, 2]  
+ica.apply(raw)
+
+# Plot raw after ICA correction
+raw.plot(duration=10, n_channels=10)
+plt.show()
+
+# Rereference
+print("Re-referencing and creating epochs...")
+raw.set_eeg_reference('average')  # Average reference
+
+# Annotations to events
+events, event_id = mne.events_from_annotations(raw)
+epochs = mne.Epochs(raw, events, tmin=-0.2, tmax=0.8, baseline=(-0.2, 0), preload=True)
+epochs.plot(n_epochs=5, n_channels=10)
+plt.show()
+
+# Power Spectral Density (PSD)
+print("Computing and plotting PSD...")
+psds, freqs = mne.time_frequency.psd_welch(raw, fmin=0.5, fmax=40)
+plt.semilogy(freqs, psds.mean(axis=0))
+plt.xlabel('Frequency (Hz)')
+plt.ylabel('Power Spectral Density')
+plt.title('Average PSD Across Channels')
+plt.show()
+
+
+# ICA Topographic visualization (without montage)
+
+print("Plotting ICA components time series (topography unavailable due to bipolar channels)...")
+ica.plot_components()
+plt.show()
+
+print("Processing complete! All steps run without montage errors.")
